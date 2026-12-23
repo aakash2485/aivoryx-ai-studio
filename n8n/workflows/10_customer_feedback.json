@@ -1,0 +1,78 @@
+{
+  "name": "AIVORYX - Customer Feedback",
+  "active": false,
+  "nodes": [
+    {
+      "id": "webhook-trigger",
+      "name": "Webhook (project.completed)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "path": "aivoryx-customer-feedback",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "hmac-verify",
+      "name": "Verify HMAC Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.N8N_WEBHOOK_SECRET || '';\nconst sig = ($input.first().json.headers?.['x-aivoryx-signature'] || '').replace('sha256=', '');\nconst raw = JSON.stringify($input.first().json.body);\nconst expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');\nif (!secret || sig !== expected) throw new Error('Invalid AIVORYX HMAC signature');\nreturn $input.all();"
+      }
+    },
+    {
+      "id": "callback",
+      "name": "Callback to AIVORYX API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.BACKEND_URL}}/api/v1/automation/webhooks/n8n-callback",
+        "sendBody": true,
+        "jsonBody": "={{ { execution_id: $json.body.execution_id, status: 'success', message: 'Workflow processed' } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook (project.completed)": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC Signature": {
+      "main": [
+        [
+          {
+            "node": "Callback to AIVORYX API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "meta": {
+    "event": "project.completed",
+    "requiresConsentCheck": true
+  }
+}

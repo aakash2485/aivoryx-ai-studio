@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.next-verify/
+.venv/
+venv/
+__pycache__/
+.env
+.env.*
+!.env.example
+dist/
+build/
+.vercel/
+*.pyc
